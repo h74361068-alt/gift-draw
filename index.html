@@ -201,59 +201,56 @@
       .waiting { text-align: center; color: var(--muted); font-size: 15.5px; line-height: 1.7; margin: 4px 0 0; }
       .waiting .big { display: block; font-family: "Noto Serif TC", serif; font-size: 20px; color: var(--ink); font-weight: 900; margin-bottom: 4px; }
 
-      /* ---------- gift reveal ---------- */
-      .gift-stage { text-align: center; padding: 6px 0 2px; }
-      .gift-btn {
-        background: none; border: none; cursor: pointer; padding: 18px 26px 8px;
-        font: inherit; color: var(--ink); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+      /* ---------- envelope reveal ---------- */
+      .envelope-stage { text-align: center; padding: 6px 0 2px; }
+      .envelope-btn {
+        display: block; width: 100%; background: none; border: none; cursor: pointer;
+        padding: 18px 16px 14px; font: inherit; color: var(--ink);
+        touch-action: manipulation; -webkit-tap-highlight-color: transparent;
       }
-      .gift { position: relative; width: 150px; height: 150px; margin: 0 auto; animation: gift-wiggle 2.6s ease-in-out infinite; }
-      .gift-box {
-        position: absolute; left: 12px; right: 12px; bottom: 0; height: 104px;
-        background: linear-gradient(160deg, #e2483d, #b92e24); border-radius: 10px;
-        box-shadow: 0 14px 26px rgba(0,0,0,0.3);
+      .envelope {
+        display: block; position: relative; width: 190px; max-width: 72vw; height: 124px;
+        margin: 0 auto; border-radius: 12px; overflow: hidden;
+        background: linear-gradient(160deg, #fff8e6, #f3dfae);
+        border: 1.5px solid rgba(168, 116, 15, 0.55);
+        box-shadow: 0 14px 26px rgba(0,0,0,0.28);
+        animation: envelope-wiggle 2.6s ease-in-out infinite;
       }
-      .gift-box::before {
-        content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 26px;
-        transform: translateX(-50%); background: linear-gradient(90deg, #e8a91c, #f7cf6b, #e8a91c);
+      .envelope::before {
+        content: ""; position: absolute; left: 0; right: 0; top: 0; height: 62%;
+        background: linear-gradient(180deg, #f7e3b0, #ecd096);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
       }
-      .gift-lid {
-        position: absolute; left: 0; right: 0; bottom: 100px; height: 34px; z-index: 2;
-        background: linear-gradient(160deg, #ef5a4e, #c22e22); border-radius: 10px;
-        box-shadow: 0 6px 14px rgba(0,0,0,0.25); transform-origin: 12% 100%;
+      .envelope::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 58%;
+        background: linear-gradient(0deg, rgba(194,46,34,0.10), rgba(194,46,34,0));
+        clip-path: polygon(0 100%, 50% 18%, 100% 100%);
       }
-      .gift-lid::before {
-        content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 26px;
-        transform: translateX(-50%); background: linear-gradient(90deg, #e8a91c, #f7cf6b, #e8a91c);
+      .envelope-seal {
+        display: flex; align-items: center; justify-content: center;
+        position: absolute; left: 50%; top: 52%; z-index: 2;
+        width: 46px; height: 46px; border-radius: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(160deg, #e2483d, #b92e24);
+        color: #fff8e6; font-size: 21px; line-height: 1;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.28);
       }
-      .gift-bow { position: absolute; left: 50%; bottom: 128px; z-index: 3; width: 0; height: 0; }
-      .gift-bow::before, .gift-bow::after {
-        content: ""; position: absolute; width: 44px; height: 28px; border: 9px solid #f2c14e;
-        border-radius: 50%; top: -16px;
-      }
-      .gift-bow::before { right: 2px; transform: rotate(-24deg); }
-      .gift-bow::after { left: 2px; transform: rotate(24deg); }
-      @keyframes gift-wiggle {
+      @keyframes envelope-wiggle {
         0%, 100% { transform: rotate(0deg); }
-        4% { transform: rotate(-2.4deg); } 8% { transform: rotate(2.4deg); }
-        12% { transform: rotate(-1.6deg); } 16% { transform: rotate(0deg); }
+        4% { transform: rotate(-2deg); } 8% { transform: rotate(2deg); }
+        12% { transform: rotate(-1.2deg); } 16% { transform: rotate(0deg); }
       }
-      .gift.opening { animation: gift-shake 0.85s ease-in-out; }
-      .gift.opening .gift-lid, .gift.opening .gift-bow { animation: lid-pop 0.85s ease-out forwards; }
-      @keyframes gift-shake {
-        0%, 100% { transform: translateX(0) rotate(0); }
-        15% { transform: translateX(-5px) rotate(-3deg); }
-        30% { transform: translateX(5px) rotate(3deg); }
-        45% { transform: translateX(-6px) rotate(-4deg); }
-        60% { transform: translateX(6px) rotate(4deg); }
-        75% { transform: translateX(-3px) rotate(-2deg); }
+      .envelope.opening { animation: envelope-open 0.7s ease-in-out forwards; }
+      @keyframes envelope-open {
+        0% { transform: scale(1) rotate(0); opacity: 1; }
+        35% { transform: scale(1.05) rotate(-2deg); opacity: 1; }
+        100% { transform: scale(0.92) translateY(-14px); opacity: 0; }
       }
-      @keyframes lid-pop {
-        0%, 55% { transform: translateY(0) rotate(0); opacity: 1; }
-        100% { transform: translateY(-120px) translateX(-46px) rotate(-38deg); opacity: 0; }
+      .envelope-caption {
+        display: block; font-family: "Noto Serif TC", serif; font-weight: 900;
+        font-size: 22px; margin-top: 16px; line-height: 1.4;
       }
-      .gift-caption { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 21px; margin-top: 10px; }
-      .gift-caption-sub { color: var(--muted); font-size: 14.5px; margin-top: 4px; line-height: 1.6; }
+      .envelope-caption-sub { display: block; color: var(--muted); font-size: 14.5px; margin-top: 4px; line-height: 1.6; }
 
       .reveal-card {
         margin: 8px auto 0; max-width: 430px; border-radius: 18px; padding: 22px 18px 18px;
@@ -268,9 +265,6 @@
         font-size: clamp(52px, 15vw, 76px); letter-spacing: 0.14em; line-height: 1.25; margin: 4px 0 2px;
       }
       .reveal-sub { color: var(--muted); font-size: 14.5px; line-height: 1.65; }
-      .guess-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 16px; }
-      .guess-done { margin-top: 14px; font-size: 16px; }
-      .guess-done b { color: var(--gold); font-size: 19px; }
       .giver-line { margin-top: 16px; font-size: 16.5px; line-height: 1.7; }
       .giver-line b { color: var(--gold); font-size: 20px; font-family: "Noto Serif TC", serif; }
 
@@ -288,8 +282,7 @@
       }
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) {
-        .gift, .gift.opening, .reveal-card { animation: none; }
-        .gift.opening .gift-lid, .gift.opening .gift-bow { animation: none; opacity: 0; }
+        .envelope, .envelope.opening, .reveal-card { animation: none; }
       }
     </style>
   </head>
@@ -323,7 +316,7 @@
           <ol class="steps">
             <li><span class="n">1</span><b>進同一間房</b>房主建立房間，把四位數字代碼傳給朋友，大家輸入代碼加入。人數不限，至少 2 個人就能玩。</li>
             <li><span class="n">2</span><b>各自填名字和注音</b>禮物是枕頭就填 <span class="zy">ㄓㄊ</span>，馬克杯填 <span class="zy">ㄇㄎㄅ</span>，只寫每個字的第一個注音，填好按「完成」。開始抽籤前都可以改。</li>
-            <li><span class="n">3</span><b>房主開始抽籤</b>全部人填完後，房主按開始，每個人打開自己的禮物盒看注音，猜猜是什麼。保證不抽到自己的！</li>
+            <li><span class="n">3</span><b>房主開始抽籤</b>全部人填完後，房主按開始，每個人打開自己的禮物謎題信封看注音提示。保證不抽到自己的！</li>
           </ol>
         </div>
       </section>
@@ -381,15 +374,11 @@
         </div>
 
         <div class="card" id="drawn-panel" hidden>
-          <div class="gift-stage" id="gift-stage">
-            <button type="button" class="gift-btn" id="gift-btn" aria-label="打開你的禮物盒">
-              <span class="gift" id="gift">
-                <span class="gift-bow"></span>
-                <span class="gift-lid"></span>
-                <span class="gift-box"></span>
-              </span>
-              <span class="gift-caption" style="display:block">你的禮物盒到了！</span>
-              <span class="gift-caption-sub" style="display:block">點一下打開，看看你抽到的注音提示</span>
+          <div class="envelope-stage" id="envelope-stage">
+            <button type="button" class="envelope-btn" id="envelope-btn" aria-label="打開禮物謎題的信封">
+              <span class="envelope" id="envelope" aria-hidden="true"><span class="envelope-seal">✉️</span></span>
+              <span class="envelope-caption">打開禮物謎題的信封✉️</span>
+              <span class="envelope-caption-sub">點一下打開，看看你抽到的注音提示</span>
             </button>
           </div>
 
@@ -397,15 +386,7 @@
             <div style="text-align:center">
               <div class="reveal-label">你抽到的注音提示</div>
               <div class="reveal-zhuyin" id="reveal-zhuyin">ㄓㄊ</div>
-              <div class="reveal-sub">猜猜看，這是什麼禮物？</div>
             </div>
-            <div id="guess-area">
-              <div class="guess-row">
-                <input type="text" id="input-guess" maxlength="20" placeholder="我猜是…" autocomplete="off" aria-label="你的猜測" />
-                <button type="button" class="btn btn-gold" id="btn-guess" style="width:auto">記下猜測</button>
-              </div>
-            </div>
-            <p class="guess-done" id="guess-done" hidden></p>
             <div class="btn-row" id="reveal-giver-row">
               <button type="button" class="btn btn-ghost" id="btn-reveal-giver">公布是誰準備的</button>
             </div>
@@ -618,7 +599,7 @@
         myName: "", myZhuyin: "", savedName: "", savedZhuyin: "", ready: false, lastSig: "", joinedAt: 0,
         players: {}, meta: null, removed: {}, lastPingReply: 0,
         enteredAt: 0, creator: false,
-        openedLocalRound: -1, giverRevealedRound: -1, guess: "", roundSeen: -1,
+        openedLocalRound: -1, giverRevealedRound: -1, roundSeen: -1,
         startConfirm: false, redrawConfirm: false, removeConfirmId: null
       };
       var heartbeatTimer = null, tickTimer = null;
@@ -885,7 +866,6 @@
         state.lastPingReply = 0;
         state.openedLocalRound = -1;
         state.giverRevealedRound = -1;
-        state.guess = "";
         state.roundSeen = -1;
         state.startConfirm = false;
         state.redrawConfirm = false;
@@ -1176,7 +1156,6 @@
         };
         state.openedLocalRound = -1;
         state.giverRevealedRound = -1;
-        state.guess = "";
         state.startConfirm = false;
         state.redrawConfirm = false;
         publishMeta();
@@ -1211,7 +1190,6 @@
         };
         state.openedLocalRound = -1;
         state.giverRevealedRound = -1;
-        state.guess = "";
         publishMeta();
         publishMe();
         render();
@@ -1238,25 +1216,16 @@
       });
       $("btn-leave").addEventListener("click", leaveRoom);
 
-      $("gift-btn").addEventListener("click", function () {
-        var gift = $("gift");
-        if (gift.classList.contains("opening")) return;
-        gift.classList.add("opening");
+      $("envelope-btn").addEventListener("click", function () {
+        var envelope = $("envelope");
+        if (envelope.classList.contains("opening")) return;
+        envelope.classList.add("opening");
         setTimeout(function () {
           if (state.meta) state.openedLocalRound = state.meta.round;
           publishMe();
-          gift.classList.remove("opening");
+          envelope.classList.remove("opening");
           render();
-        }, 900);
-      });
-      $("btn-guess").addEventListener("click", function () {
-        var g = $("input-guess").value.trim();
-        if (!g) return;
-        state.guess = g;
-        render();
-      });
-      $("input-guess").addEventListener("keydown", function (e) {
-        if (e.key === "Enter") $("btn-guess").click();
+        }, 720);
       });
       $("btn-reveal-giver").addEventListener("click", function () {
         if (state.meta) state.giverRevealedRound = state.meta.round;
@@ -1277,12 +1246,10 @@
         var ids = playerIds();
         var meta = state.meta;
         if (meta && state.roundSeen !== meta.round) {
-          // new round (host redrew): clear last round's guess / reveal state
+          // new round (host redrew): clear last round's reveal state
           state.roundSeen = meta.round;
-          state.guess = "";
           state.giverRevealedRound = -1;
           if (state.openedLocalRound !== meta.round) state.openedLocalRound = -1;
-          $("input-guess").value = "";
         }
         var phase = meta ? meta.phase : "lobby";
         var host = isHost();
@@ -1325,7 +1292,7 @@
           var displayName = p.name || "還沒填寫的朋友";
           var status;
           if (phase === "drawn" && meta.assignments && meta.assignments[id]) {
-            status = p.openedRound === meta.round ? "已打開禮物盒" : "還沒打開禮物盒";
+            status = p.openedRound === meta.round ? "已打開信封" : "還沒打開信封";
           } else if (phase === "drawn") {
             status = "這一輪不在名單裡";
           } else if (p.ready) {
@@ -1406,7 +1373,7 @@
             } else if (offlineCount && state.startConfirm) {
               startBtn.disabled = false;
               startBtn.textContent = "確定開始？再按一次";
-              waiting.textContent = "有 " + offlineCount + " 人目前離線，他們回來後還是看得到自己的禮物盒；但抽到他們提示的人，要等他們回來才看得到注音。";
+              waiting.textContent = "有 " + offlineCount + " 人目前離線，他們回來後還是看得到自己的信封；但抽到他們提示的人，要等他們回來才看得到注音。";
             } else {
               startBtn.disabled = false;
               startBtn.textContent = "開始抽籤（" + ids.length + " 人）";
@@ -1422,7 +1389,7 @@
                 ? '<span class="big">先填好你的名字和提示</span>在上方填好按「完成」，全部人都完成後房主就會開始抽籤。'
                 : '<span class="big">等待房主開始抽籤</span>' +
                   (hostPlayer && hostPlayer.name ? "房主是「" + escapeHtml(hostPlayer.name) + "」。" : "") +
-                  (allReady ? "全部人都填完了，房主按開始後，你的手機會自動跳出禮物盒。"
+                  (allReady ? "全部人都填完了，房主按開始後，你的手機會自動跳出信封。"
                             : "還有 " + notReadyNames.length + " 人沒填完，大家都完成後房主就會開始。");
           }
           /* takeover: host missing/offline for a while, or no meta at all */
@@ -1447,14 +1414,10 @@
           var opened = state.openedLocalRound === meta.round ||
             (state.players[state.me] && state.players[state.me].openedRound === meta.round);
           $("not-in-draw").hidden = !!myTargetId;
-          $("gift-stage").hidden = !myTargetId || opened;
+          $("envelope-stage").hidden = !myTargetId || opened;
           $("reveal-card").hidden = !myTargetId || !opened;
           if (myTargetId && opened) {
             $("reveal-zhuyin").textContent = target && target.zhuyin ? target.zhuyin : "…";
-            $("guess-area").hidden = !!state.guess;
-            var gd = $("guess-done");
-            gd.hidden = !state.guess;
-            if (state.guess) gd.innerHTML = "你的猜測：<b>" + escapeHtml(state.guess) + "</b>，拆禮物時揭曉！";
             var revealed = state.giverRevealedRound === meta.round;
             $("reveal-giver-row").hidden = revealed;
             var gl = $("giver-line");
@@ -1486,7 +1449,7 @@
           }
           $("host-drawn-controls").hidden = !host;
           $("host-reveal-row").hidden = !host;
-          $("btn-redraw").textContent = state.redrawConfirm ? "確定重新抽？大家的禮物盒會重置" : "重新抽籤";
+          $("btn-redraw").textContent = state.redrawConfirm ? "確定重新抽？大家的信封會重置" : "重新抽籤";
           $("btn-reveal-all").textContent = meta.revealAll ? "收起全部配對" : "公布全部配對給所有人";
         }
       }
