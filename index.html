@@ -603,14 +603,20 @@
 
       /* ================= state ================= */
       var MAX_PLAYERS = 20;
+      /* Two independent public brokers, used at the same time (see
+         probeBrokers): the room is published to both, so a phone only
+         needs to reach one of them. The old Eclipse sandbox broker
+         (mqtt.eclipseprojects.io) went offline and EMQX's public
+         broker does not deliver retained messages, which together
+         made existing rooms look nonexistent to joiners. */
       var BROKER_URLS = [
-        "wss://mqtt.eclipseprojects.io:443/mqtt",
+        "wss://broker.hivemq.com:8884/mqtt",
         "wss://broker.emqx.io:8084/mqtt"
       ];
       var state = {
-        client: null, code: null, base: null, me: null,
+        clients: [], code: null, base: null, me: null,
         myName: "", myZhuyin: "", savedName: "", savedZhuyin: "", ready: false, lastSig: "", joinedAt: 0,
-        players: {}, meta: null, connected: false,
+        players: {}, meta: null, removed: {}, lastPingReply: 0,
         enteredAt: 0, creator: false,
         openedLocalRound: -1, giverRevealedRound: -1, guess: "", roundSeen: -1,
         startConfirm: false, redrawConfirm: false, removeConfirmId: null
@@ -670,31 +676,45 @@
           clientId: "xmas_" + randomId(),
           clean: true,
           keepalive: 30,
-          connectTimeout: 9000,
+          connectTimeout: 15000,
           reconnectPeriod: 2500
         });
       }
       /* A 4-digit code cannot also encode which broker hosts the room, so
-         both public brokers are probed for the code's topics:
-         - joining (earlyWin): the first broker that reports a live room
-           wins, and its collected meta/players seed the room state.
-         - creating: wait until both brokers have answered (or one is
-           clearly unreachable) and only claim the code if neither has a
-           live room on it, so two groups never share a code by accident.
-         done(winnerEntryOrNull, occupied, anySubscribed); the winning
-         entry's client stays connected, every other client is closed. */
+         the room lives on BOTH public brokers at once: everyone publishes
+         to and subscribes on both, and a phone only needs to reach one.
+         Discovery cannot rely on retained messages (EMQX's public broker
+         does not deliver them, so a room that only existed as retained
+         data was invisible to joiners). Instead the prober also publishes
+         a "ping": anyone already in the room answers by republishing
+         their player record (and the host the room meta) live, which the
+         prober sees within a round trip. Retained messages are still
+         published as a bonus for brokers that do deliver them.
+         - joining (earlyWin): finish as soon as a live room answers.
+         - creating: only claim the code after both brokers have been
+           pinged and stayed silent (or one is clearly unreachable), so
+           two groups never share a code by accident.
+         done(entriesOrNull, occupied, anySubscribed); when entries are
+         returned, both clients stay connected for the room to use. */
       function probeBrokers(code, earlyWin, done) {
         var base = topicBase(code);
         var startedAt = Date.now();
         var finished = false;
         var entries = BROKER_URLS.map(function (url) {
-          return { url: url, client: null, subscribedAt: 0, occupied: false, meta: null, players: {}, onConnect: null, onMessage: null };
+          return { url: url, client: null, subscribedAt: 0, lastPingAt: 0, occupied: false, meta: null, players: {}, onConnect: null, onMessage: null };
         });
-        var poll = null, deadline = null, collectTimer = null, firstOccupied = null;
+        var poll = null, deadline = null, collectTimer = null, collecting = false;
         function subscribedEntries() {
           return entries.filter(function (e) { return e.subscribedAt; });
         }
-        function finish(winner, occupied) {
+        function ping(entry) {
+          if (!entry.client || !entry.client.connected) return;
+          entry.lastPingAt = Date.now();
+          try {
+            entry.client.publish(base + "/ping", JSON.stringify({ t: entry.lastPingAt }), { qos: 1, retain: false });
+          } catch (e) {}
+        }
+        function finish(keepEntries, occupied) {
           if (finished) return;
           finished = true;
           clearInterval(poll);
@@ -703,39 +723,46 @@
           var anySubscribed = subscribedEntries().length > 0;
           entries.forEach(function (e) {
             if (!e.client) return;
-            if (e === winner) {
+            if (keepEntries) {
               if (e.onConnect) e.client.removeListener("connect", e.onConnect);
               if (e.onMessage) e.client.removeListener("message", e.onMessage);
             } else {
               try { e.client.end(true); } catch (err) {}
             }
           });
-          done(winner, occupied, anySubscribed);
+          done(keepEntries ? entries : null, occupied, anySubscribed);
         }
         function check() {
           if (finished) return;
           var now = Date.now();
-          var occupiedEntry = null;
-          entries.forEach(function (e) { if (e.occupied && !occupiedEntry) occupiedEntry = e; });
-          if (occupiedEntry) {
-            if (!earlyWin) { finish(null, true); return; }
-            /* Found the room: give retained meta/player messages a brief
-               window to all arrive, so the room opens fully populated. */
-            if (!firstOccupied) {
-              firstOccupied = occupiedEntry;
-              collectTimer = setTimeout(function () { finish(firstOccupied, true); }, 600);
+          var occupied = entries.some(function (e) { return e.occupied; });
+          if (occupied) {
+            if (!earlyWin) { finish(false, true); return; }
+            /* Found the room: give everyone's ping replies a brief window
+               to arrive, so the room opens fully populated. */
+            if (!collecting) {
+              collecting = true;
+              collectTimer = setTimeout(function () { finish(true, true); }, 1000);
             }
             return;
           }
+          /* Re-ping while waiting: a room member may have been mid-reconnect
+             when the first ping went out. */
+          subscribedEntries().forEach(function (e) {
+            if (now - e.lastPingAt >= 1800) ping(e);
+          });
           var subs = subscribedEntries();
           if (subs.length === entries.length) {
             var lastSub = Math.max.apply(null, subs.map(function (e) { return e.subscribedAt; }));
-            if (now - lastSub >= (earlyWin ? 2000 : 1200)) finish(earlyWin ? null : subs[0], false);
+            /* Both brokers pinged: silence for this long means no live
+               room (ping replies and retained data arrive far sooner). */
+            if (now - lastSub >= (earlyWin ? 3600 : 3200)) finish(!earlyWin, false);
           } else if (subs.length === 1) {
             /* One broker answered and the other is unreachable so far:
-               give it a few seconds, then proceed with the one we have. */
-            if (now - startedAt >= (earlyWin ? 7000 : 5000) && now - subs[0].subscribedAt >= 2000) {
-              finish(earlyWin ? null : subs[0], false);
+               wait longer for it, since the room might only be reachable
+               there, then proceed with the one we have. */
+            if (now - startedAt >= (earlyWin ? 11000 : 8000) && now - subs[0].subscribedAt >= 3600) {
+              finish(!earlyWin, false);
             }
           }
         }
@@ -746,6 +773,7 @@
           entry.onConnect = function () {
             client.subscribe([base + "/meta", base + "/p/+"], { qos: 1 }, function (err) {
               if (!err && !entry.subscribedAt) entry.subscribedAt = Date.now();
+              ping(entry);
               check();
             });
           };
@@ -755,10 +783,11 @@
             try {
               var obj = JSON.parse(text);
               if (topic === base + "/meta") {
-                entry.meta = obj;
+                if (!entry.meta || (obj.updatedAt || 0) >= (entry.meta.updatedAt || 0)) entry.meta = obj;
                 if (isFresh(obj.updatedAt)) entry.occupied = true;
               } else if (obj && obj.id) {
-                entry.players[obj.id] = obj;
+                var prev = entry.players[obj.id];
+                if (!prev || (obj.lastSeen || 0) >= (prev.lastSeen || 0)) entry.players[obj.id] = obj;
                 if (isFresh(obj.lastSeen)) entry.occupied = true;
               }
             } catch (e) {}
@@ -771,16 +800,32 @@
         poll = setInterval(check, 250);
         deadline = setTimeout(function () {
           var subs = subscribedEntries();
-          if (!earlyWin && subs.length) finish(subs[0], false);
-          else finish(null, false);
-        }, 14000);
+          if (!earlyWin && subs.length) finish(true, false);
+          else finish(false, false);
+        }, 16000);
       }
 
       function topicMeta() { return state.base + "/meta"; }
       function topicPlayer(id) { return state.base + "/p/" + id; }
+      function topicPing() { return state.base + "/ping"; }
+      /* Publish to every broker we are currently connected to. A broker
+         that is reconnecting gets a fresh copy from its connect handler,
+         so nothing stale is queued for it here. */
       function publish(topic, obj) {
-        if (!state.client) return;
-        state.client.publish(topic, obj === null ? "" : JSON.stringify(obj), { qos: 1, retain: true });
+        var text = obj === null ? "" : JSON.stringify(obj);
+        state.clients.forEach(function (entry) {
+          if (entry.client && entry.client.connected) {
+            try { entry.client.publish(topic, text, { qos: 1, retain: true }); } catch (e) {}
+          }
+        });
+      }
+      function anyConnected() {
+        return state.clients.some(function (entry) { return entry.client && entry.client.connected; });
+      }
+      function refreshConn() {
+        if (!state.code) return;
+        if (anyConnected()) setConn("on");
+        else setConn("off");
       }
       function publishMe() {
         var drawn = state.meta && state.meta.phase === "drawn";
@@ -800,7 +845,7 @@
          so the hint may now be shared, or we returned to the lobby, so it
          must be withdrawn). */
       function syncPublish() {
-        if (!state.client || !state.me) return;
+        if (!state.clients.length || !state.me) return;
         var drawn = state.meta && state.meta.phase === "drawn";
         var sig = [state.myName, state.ready, drawn ? state.myZhuyin : "", state.openedLocalRound].join("|");
         if (sig !== state.lastSig) publishMe();
@@ -811,20 +856,33 @@
       function isHost() { return state.meta && state.meta.hostId === state.me; }
 
       /* ================= room lifecycle ================= */
-      function enterRoom(code, client, creator, initial) {
+      function enterRoom(code, entries, creator) {
         state.code = code;
-        state.client = client;
+        state.clients = entries.filter(function (e) { return e.client; });
         state.creator = creator;
         state.base = topicBase(code);
         state.me = randomId();
         state.joinedAt = Date.now();
         state.enteredAt = Date.now();
-        /* Seed from what the probe already collected, in case the broker
-           does not redeliver retained messages on re-subscribe. */
-        state.players = !creator && initial && initial.players ? initial.players : {};
+        /* Seed from what the probe already collected from both brokers
+           (ping replies and any retained data), newest record wins. */
+        state.players = {};
+        var seedMeta = null;
+        if (!creator) {
+          entries.forEach(function (e) {
+            Object.keys(e.players).forEach(function (id) {
+              var p = e.players[id], prev = state.players[id];
+              if (!prev || (p.lastSeen || 0) >= (prev.lastSeen || 0)) state.players[id] = p;
+            });
+            if (e.meta && isFresh(e.meta.updatedAt) &&
+                (!seedMeta || (e.meta.updatedAt || 0) >= (seedMeta.updatedAt || 0))) seedMeta = e.meta;
+          });
+        }
         state.meta = creator
           ? { hostId: state.me, phase: "lobby", assignments: {}, round: 0, revealAll: false, updatedAt: Date.now() }
-          : initial && initial.meta && isFresh(initial.meta.updatedAt) ? initial.meta : null;
+          : seedMeta;
+        state.removed = {};
+        state.lastPingReply = 0;
         state.openedLocalRound = -1;
         state.giverRevealedRound = -1;
         state.guess = "";
@@ -842,55 +900,92 @@
         $("edit-name").value = state.myName;
         $("edit-zhuyin").value = state.myZhuyin;
         state.myZhuyin = ""; // only set again when 完成 is pressed in this room
-        setConn("on");
-        state.connected = true;
         showAlert("");
         window.scrollTo({ top: 0, behavior: "smooth" });
 
-        client.subscribe([topicMeta(), state.base + "/p/+"], { qos: 1 });
+        function subscribeAll(client) {
+          client.subscribe([topicMeta(), state.base + "/p/+", topicPing()], { qos: 1 });
+        }
+        state.clients.forEach(function (entry) {
+          var client = entry.client;
+          if (client.connected) subscribeAll(client);
+          client.on("message", function (topic, payload) {
+            if (!state.code) return;
+            var text = payload.toString();
+            if (topic === topicPing()) {
+              /* Someone is probing this code (joining, or checking it is
+                 free): answer live so they can find the room even though
+                 retained messages are unreliable. Throttled so a burst of
+                 pings does not cause a publish storm. */
+              var now = Date.now();
+              if (now - state.lastPingReply >= 1200) {
+                state.lastPingReply = now;
+                publishMe();
+                if (isHost()) publishMeta();
+              }
+              return;
+            }
+            if (topic === topicMeta()) {
+              if (!text) { if (!state.creator && !isHost()) state.meta = null; }
+              else {
+                try {
+                  var meta = JSON.parse(text);
+                  // Ignore stale meta echoes older than what we already have
+                  if (!state.meta || (meta.updatedAt || 0) >= (state.meta.updatedAt || 0)) state.meta = meta;
+                } catch (e) {}
+              }
+            } else if (topic.indexOf(state.base + "/p/") === 0) {
+              var id = topic.slice((state.base + "/p/").length);
+              if (!text) {
+                state.removed[id] = Date.now();
+                delete state.players[id];
+              } else {
+                try {
+                  var p = JSON.parse(text);
+                  /* Newest record wins, so a stale copy from the other
+                     broker cannot overwrite a fresher one; records from
+                     before a removal stay removed. */
+                  if (p && p.id === id &&
+                      (p.lastSeen || 0) > (state.removed[id] || 0) &&
+                      (!state.players[id] || (p.lastSeen || 0) >= (state.players[id].lastSeen || 0))) {
+                    state.players[id] = p;
+                  }
+                } catch (e) {}
+              }
+            }
+            render();
+          });
+          client.on("reconnect", refreshConn);
+          client.on("offline", refreshConn);
+          client.on("close", refreshConn);
+          client.on("connect", function () {
+            if (!state.code) return;
+            // (re)connected to this broker: subscribe and re-announce
+            // ourselves (and meta if host) on both brokers.
+            subscribeAll(client);
+            publishMe();
+            if (isHost()) publishMeta();
+            refreshConn();
+            render();
+          });
+        });
         publishMe();
         if (creator) publishMeta();
-
-        client.on("message", function (topic, payload) {
-          var text = payload.toString();
-          if (topic === topicMeta()) {
-            if (!text) { if (!state.creator) state.meta = null; }
-            else {
-              try {
-                var meta = JSON.parse(text);
-                // Ignore stale meta echoes older than what we already have
-                if (!state.meta || (meta.updatedAt || 0) >= (state.meta.updatedAt || 0)) state.meta = meta;
-              } catch (e) {}
-            }
-          } else if (topic.indexOf(state.base + "/p/") === 0) {
-            var id = topic.slice((state.base + "/p/").length);
-            if (!text) { delete state.players[id]; }
-            else {
-              try {
-                var p = JSON.parse(text);
-                if (p && p.id === id) state.players[id] = p;
-              } catch (e) {}
-            }
-          }
-          render();
-        });
-        client.on("reconnect", function () { state.connected = false; setConn("busy"); });
-        client.on("offline", function () { state.connected = false; setConn("off"); });
-        client.on("close", function () { if (state.client === client) { state.connected = false; setConn("off"); } });
-        client.on("connect", function () {
-          // reconnected: re-announce ourselves (and meta if host) in case the broker lost retained data
-          state.connected = true;
-          setConn("on");
-          client.subscribe([topicMeta(), state.base + "/p/+"], { qos: 1 });
-          publishMe();
-          if (isHost()) publishMeta();
-          render();
-        });
+        refreshConn();
 
         clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(function () {
-          if (state.connected) publishMe();
-        }, 20000);
+          if (!anyConnected()) return;
+          publishMe();
+          /* The host also refreshes meta, so its timestamp stays fresh
+             for anyone probing the code. Only while we are still the
+             host in the newest meta we have seen, so a takeover does
+             not turn into two hosts fighting. */
+          if (isHost()) {
+            state.meta.updatedAt = Date.now();
+            publishMeta();
+          }
+        }, 8000);
         clearInterval(tickTimer);
         tickTimer = setInterval(render, 10000);
 
@@ -900,14 +995,16 @@
       function leaveRoom() {
         clearInterval(heartbeatTimer);
         clearInterval(tickTimer);
-        if (state.client) {
+        if (state.clients.length) {
           try { publish(topicPlayer(state.me), null); } catch (e) {}
           /* The host leaving frees the 4-digit code for reuse; anyone
              left behind is offered the takeover button. */
           if (isHost()) { try { publish(topicMeta(), null); } catch (e) {} }
-          var c = state.client;
-          state.client = null;
-          setTimeout(function () { try { c.end(true); } catch (e) {} }, 350);
+          var clients = state.clients;
+          state.clients = [];
+          setTimeout(function () {
+            clients.forEach(function (entry) { try { entry.client.end(true); } catch (e) {} });
+          }, 350);
         }
         state.code = null; state.meta = null; state.players = {}; state.me = null; state.ready = false;
         $("screen-room").hidden = true;
@@ -947,20 +1044,20 @@
              uses it, quietly roll a new one. */
           (function attemptCreate(attemptsLeft) {
             var code = genCode();
-            probeBrokers(code, false, function (winner, occupied) {
+            probeBrokers(code, false, function (entries, occupied) {
               if (occupied) {
                 if (attemptsLeft > 1) { attemptCreate(attemptsLeft - 1); return; }
                 setBusy(false);
                 showAlert("現在很多四位數字代碼都被使用中，請再按一次建立房間。");
                 return;
               }
-              if (!winner) {
+              if (!entries) {
                 setBusy(false);
                 showAlert("連不上同步服務，請檢查網路（換個 Wi-Fi 或改用行動網路）後再試一次。");
                 return;
               }
               setBusy(false);
-              enterRoom(code, winner.client, true, null);
+              enterRoom(code, entries, true);
             });
           })(8);
         });
@@ -977,14 +1074,14 @@
             showAlert("連線元件載入失敗，請檢查網路後重新整理頁面再試。");
             return;
           }
-          probeBrokers(code, true, function (winner, occupied, anySubscribed) {
+          probeBrokers(code, true, function (entries, occupied, anySubscribed) {
             setBusy(false);
-            if (winner) {
-              enterRoom(code, winner.client, false, { meta: winner.meta, players: winner.players });
+            if (entries) {
+              enterRoom(code, entries, false);
             } else if (!anySubscribed) {
               showAlert("連不上同步服務，請檢查網路（換個 Wi-Fi 或改用行動網路）後再試一次。");
             } else {
-              showAlert("找不到代碼「" + code + "」的房間。請確認四位數字沒打錯、房主已經建立好房間，再試一次。");
+              showAlert("找不到代碼「" + code + "」的房間。請確認四位數字沒打錯、房主已經建立好房間並且還停留在房間畫面，再試一次。");
             }
           });
         });
@@ -1253,6 +1350,7 @@
             rm.addEventListener("click", function () {
               if (state.removeConfirmId === id) {
                 publish(topicPlayer(id), null);
+                state.removed[id] = Date.now();
                 delete state.players[id];
                 state.removeConfirmId = null;
                 render();
