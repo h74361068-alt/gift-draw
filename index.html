@@ -335,19 +335,7 @@
       .player-status .status-zy { color: var(--red); font-weight: 900; letter-spacing: 0.1em; font-size: 15px; }
       .player-status .status-giver { color: var(--gold); font-weight: 700; }
 
-      .modal-backdrop {
-        position: fixed; inset: 0; z-index: 20; padding: 16px;
-        background: rgba(4, 30, 22, 0.66);
-        display: flex; align-items: center; justify-content: center;
-        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
-      }
-      .modal-card {
-        background: var(--card); color: var(--ink); border: 1px solid var(--line);
-        border-radius: 20px; box-shadow: var(--shadow); padding: 22px 18px 18px;
-        width: 100%; max-width: 430px; max-height: 92vh; overflow-y: auto; text-align: center;
-      }
-      .modal-card h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 22px; overflow-wrap: anywhere; }
-      .modal-card .note { margin-top: 8px; }
+      .env-card.just-opened { animation: reveal-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1); }
 
       .leave-row { text-align: center; margin-top: 22px; }
       .footer-note { text-align: center; color: var(--muted); font-size: 13.5px; margin-top: 26px; line-height: 1.7; }
@@ -357,7 +345,7 @@
       }
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) {
-        .envelope, .envelope.opening, .reveal-card { animation: none; }
+        .envelope, .envelope.opening, .reveal-card, .env-card.just-opened { animation: none; }
       }
     </style>
   </head>
@@ -442,29 +430,6 @@
           <button type="button" class="btn btn-ghost btn-small" id="btn-batch-home">回到模式選擇</button>
         </div>
       </section>
-
-      <!-- batch envelope modal -->
-      <div class="modal-backdrop" id="batch-modal" hidden>
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
-          <div id="batch-modal-closed">
-            <h2 id="batch-modal-title">信封</h2>
-            <p class="note">確認是本人再打開，旁邊的人先別看喔。</p>
-            <button type="button" class="envelope-btn" id="batch-envelope-btn" aria-label="打開禮物謎題的信封">
-              <span class="envelope" id="batch-envelope" aria-hidden="true"><span class="envelope-seal">✉️</span></span>
-              <span class="envelope-caption">打開禮物謎題的信封✉️</span>
-              <span class="envelope-caption-sub">點一下打開，看看抽到的注音提示和是誰準備的</span>
-            </button>
-          </div>
-          <div id="batch-modal-open" hidden>
-            <div class="reveal-label">你抽到的注音提示</div>
-            <div class="reveal-zhuyin" id="batch-reveal-zhuyin">ㄓㄊ</div>
-            <p class="giver-line" id="batch-giver-line"></p>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-gold" id="btn-batch-modal-close">關閉，換下一位</button>
-          </div>
-        </div>
-      </div>
 
       <!-- ============ room ============ -->
       <section id="screen-room" hidden>
@@ -1607,7 +1572,6 @@
       var batchRows = loadBatchRoster();
       var batchAssignments = null; // receiver index -> giver index
       var batchViewed = {};
-      var batchCurrent = -1;
       var batchClearConfirm = false, batchRedrawConfirm = false;
       var batchActiveZhuyin = null;
 
@@ -1826,7 +1790,7 @@
         $("btn-batch-redraw").textContent = "重新抽籤";
         renderBatchEnvelopes();
       }
-      function renderBatchEnvelopes() {
+      function renderBatchEnvelopes(justOpenedIndex) {
         var viewedCount = Object.keys(batchViewed).length;
         var total = batchRows.length;
         $("batch-progress").innerHTML = viewedCount >= total
@@ -1841,7 +1805,7 @@
                and who prepared it, no need to tap back in to check. */
             var giver = batchRows[batchAssignments[i]];
             var card = document.createElement("div");
-            card.className = "env-card opened";
+            card.className = "env-card opened" + (i === justOpenedIndex ? " just-opened" : "");
             card.setAttribute("data-index", String(i));
             card.setAttribute("tabindex", "-1");
             card.innerHTML =
@@ -1898,53 +1862,16 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
+      /* One tap on the card opens the envelope right there: the card
+         itself flips to the result (hint + who prepared it), with no
+         popup step in between. */
       function openBatchEnvelope(i) {
-        batchCurrent = i;
-        $("batch-modal-title").textContent = "「" + batchRows[i].name.trim() + "」的信封";
-        $("batch-modal-closed").hidden = false;
-        $("batch-modal-open").hidden = true;
-        $("btn-batch-modal-close").textContent = "關閉，換下一位";
-        $("batch-envelope").classList.remove("opening");
-        $("batch-modal").hidden = false;
-        $("batch-envelope-btn").focus();
+        if (!batchAssignments || batchViewed[i]) return;
+        batchViewed[i] = true;
+        renderBatchEnvelopes(i);
+        var card = $("batch-envelope-grid").querySelector('[data-index="' + i + '"]');
+        if (card) card.focus({ preventScroll: true });
       }
-      function closeBatchEnvelope() {
-        $("batch-modal").hidden = true;
-        renderBatchEnvelopes();
-        var card = $("batch-envelope-grid").querySelector('[data-index="' + batchCurrent + '"]');
-        if (card) card.focus();
-        batchCurrent = -1;
-      }
-      $("batch-envelope-btn").addEventListener("click", function () {
-        var envelope = $("batch-envelope");
-        if (envelope.classList.contains("opening") || batchCurrent < 0) return;
-        envelope.classList.add("opening");
-        setTimeout(function () {
-          envelope.classList.remove("opening");
-          if (batchCurrent < 0 || !batchAssignments) return;
-          var giver = batchRows[batchAssignments[batchCurrent]];
-          $("batch-reveal-zhuyin").textContent = giver ? giver.zhuyin.trim() : "…";
-          /* Hint and giver appear together as soon as the envelope
-             opens; closing leaves the result on the card itself. */
-          $("batch-giver-line").innerHTML = giver
-            ? "這份禮物是 <b>" + escapeHtml(giver.name.trim()) + "</b> 準備的。"
-            : "";
-          $("batch-modal-closed").hidden = true;
-          $("batch-modal-open").hidden = false;
-          batchViewed[batchCurrent] = true;
-          if (Object.keys(batchViewed).length >= batchRows.length) {
-            $("btn-batch-modal-close").textContent = "關閉，看全部結果";
-          }
-          $("btn-batch-modal-close").focus();
-        }, 720);
-      });
-      $("btn-batch-modal-close").addEventListener("click", closeBatchEnvelope);
-      $("batch-modal").addEventListener("click", function (e) {
-        if (e.target === this) closeBatchEnvelope();
-      });
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && !$("batch-modal").hidden) closeBatchEnvelope();
-      });
 
       renderBatchRows();
     </script>
