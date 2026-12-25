@@ -320,8 +320,20 @@
       .env-card .env-icon { display: block; font-size: 36px; line-height: 1.25; }
       .env-card .env-name { display: block; font-weight: 700; font-size: 16.5px; margin-top: 5px; overflow-wrap: anywhere; }
       .env-card .env-status { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
-      .env-card.viewed { opacity: 0.62; border-color: var(--gold); }
-      .env-card.viewed .env-status { color: var(--gold); font-weight: 700; }
+      .env-card.opened {
+        cursor: default; border-color: var(--gold);
+        background: linear-gradient(165deg, var(--card-2), var(--card));
+        box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.16);
+      }
+      .env-card .env-zhuyin {
+        display: block; font-family: "Noto Serif TC", serif; font-weight: 900; color: var(--red);
+        font-size: 30px; letter-spacing: 0.12em; line-height: 1.3; margin-top: 6px; overflow-wrap: anywhere;
+      }
+      .env-card .env-giver { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+      .env-card .env-giver b { color: var(--gold); font-size: 15.5px; }
+      .reveal-card .giver-line { text-align: center; }
+      .player-status .status-zy { color: var(--red); font-weight: 900; letter-spacing: 0.1em; font-size: 15px; }
+      .player-status .status-giver { color: var(--gold); font-weight: 700; }
 
       .modal-backdrop {
         position: fixed; inset: 0; z-index: 20; padding: 16px;
@@ -391,7 +403,7 @@
           <ol class="steps">
             <li><span class="n">1</span><b>進同一間房</b>房主建立房間，把四位數字代碼傳給朋友，大家輸入代碼加入。人數不限，至少 2 個人就能玩。</li>
             <li><span class="n">2</span><b>各自填名字和注音</b>禮物是枕頭就填 <span class="zy">ㄓㄊ</span>，馬克杯填 <span class="zy">ㄇㄎㄅ</span>，只寫每個字的第一個注音，填好按「完成」。開始抽籤前都可以改。</li>
-            <li><span class="n">3</span><b>房主開始抽籤</b>全部人填完後，房主按開始，每個人打開自己的禮物謎題信封看注音提示。保證不抽到自己的！</li>
+            <li><span class="n">3</span><b>房主開始抽籤</b>全部人填完後，房主按開始，每個人打開自己的禮物謎題信封，直接看注音提示和是誰準備的。保證不抽到自己的！</li>
           </ol>
         </div>
         </div><!-- /online-panel -->
@@ -399,7 +411,7 @@
         <div id="batch-panel" hidden>
           <div class="card">
             <h2>一次輸入，統一抽籤</h2>
-            <p class="note" style="margin-top:0">適合大家都在現場、用同一支手機玩。預設 8 人，可以增減列數；每列填一個人的名字和禮物注音提示（只寫每個字的第一個注音，枕頭填 <span class="zy">ㄓㄊ</span>）。全部填完按「開始抽籤」，保證不抽到自己、提示不重複。抽完後輪流點自己的名字打開信封，只看自己抽到的提示。輸入提示時記得別讓別人偷看喔。</p>
+            <p class="note" style="margin-top:0">適合大家都在現場、用同一支手機玩。預設 8 人，可以增減列數；每列填一個人的名字和禮物注音提示（只寫每個字的第一個注音，枕頭填 <span class="zy">ㄓㄊ</span>）。全部填完按「開始抽籤」，保證不抽到自己、提示不重複。抽完後輪流點自己的名字打開信封，直接看抽到的注音提示和是誰準備的，開過的卡片也會直接顯示結果。輸入提示時記得別讓別人偷看喔。</p>
             <div id="batch-rows"></div>
             <div class="btn-row two">
               <button type="button" class="btn btn-ghost" id="btn-batch-add">＋ 新增一位</button>
@@ -418,7 +430,7 @@
       <section id="screen-batch-drawn" hidden>
         <div class="card">
           <h2>抽籤完成！輪流打開信封</h2>
-          <p class="note" style="margin-top:0">把手機輪流傳給每個人，點自己的名字打開信封，只看自己抽到的注音提示，看完關掉再換下一位，別偷看別人的喔。</p>
+          <p class="note" style="margin-top:0">把手機輪流傳給每個人，點自己的名字打開信封，直接看抽到的注音提示和是誰準備的。開過的信封會直接顯示在卡片上，不用再一個一個點進去看。</p>
           <p class="count-line" id="batch-progress" aria-live="polite"></p>
           <div class="envelope-grid" id="batch-envelope-grid"></div>
           <div class="btn-row two">
@@ -440,16 +452,13 @@
             <button type="button" class="envelope-btn" id="batch-envelope-btn" aria-label="打開禮物謎題的信封">
               <span class="envelope" id="batch-envelope" aria-hidden="true"><span class="envelope-seal">✉️</span></span>
               <span class="envelope-caption">打開禮物謎題的信封✉️</span>
-              <span class="envelope-caption-sub">點一下打開，看看你抽到的注音提示</span>
+              <span class="envelope-caption-sub">點一下打開，看看抽到的注音提示和是誰準備的</span>
             </button>
           </div>
           <div id="batch-modal-open" hidden>
             <div class="reveal-label">你抽到的注音提示</div>
             <div class="reveal-zhuyin" id="batch-reveal-zhuyin">ㄓㄊ</div>
-            <div class="btn-row" id="batch-giver-row">
-              <button type="button" class="btn btn-ghost" id="btn-batch-reveal-giver">公布是誰準備的</button>
-            </div>
-            <p class="giver-line" id="batch-giver-line" hidden></p>
+            <p class="giver-line" id="batch-giver-line"></p>
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-gold" id="btn-batch-modal-close">關閉，換下一位</button>
@@ -480,7 +489,7 @@
           </label>
           <label class="field" for="edit-zhuyin">
             <span class="field-name">你準備的禮物注音提示
-              <span class="field-hint">只寫每個字的第一個注音就好，不要寫禮物名稱。別人看不到你的提示，抽籤後只有抽到你的人看得到。打不出注音的話，點下面「注音鍵盤」用點的。</span>
+              <span class="field-hint">只寫每個字的第一個注音就好，不要寫禮物名稱。抽籤前別人看不到你的提示；抽到你的人打開信封後，會直接看到提示和你的名字。打不出注音的話，點下面「注音鍵盤」用點的。</span>
             </span>
             <input type="text" id="edit-zhuyin" class="zhuyin-input" maxlength="12" placeholder="ㄓㄊ" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" />
           </label>
@@ -514,7 +523,7 @@
             <button type="button" class="envelope-btn" id="envelope-btn" aria-label="打開禮物謎題的信封">
               <span class="envelope" id="envelope" aria-hidden="true"><span class="envelope-seal">✉️</span></span>
               <span class="envelope-caption">打開禮物謎題的信封✉️</span>
-              <span class="envelope-caption-sub">點一下打開，看看你抽到的注音提示</span>
+              <span class="envelope-caption-sub">點一下打開，看看抽到的注音提示和是誰準備的</span>
             </button>
           </div>
 
@@ -523,10 +532,7 @@
               <div class="reveal-label">你抽到的注音提示</div>
               <div class="reveal-zhuyin" id="reveal-zhuyin">ㄓㄊ</div>
             </div>
-            <div class="btn-row" id="reveal-giver-row">
-              <button type="button" class="btn btn-ghost" id="btn-reveal-giver">公布是誰準備的</button>
-            </div>
-            <p class="giver-line" id="giver-line" hidden></p>
+            <p class="giver-line" id="giver-line"></p>
           </div>
 
           <div id="not-in-draw" hidden>
@@ -735,7 +741,7 @@
         myName: "", myZhuyin: "", savedName: "", savedZhuyin: "", ready: false, lastSig: "", joinedAt: 0,
         players: {}, meta: null, removed: {}, lastPingReply: 0,
         enteredAt: 0, creator: false,
-        openedLocalRound: -1, giverRevealedRound: -1, roundSeen: -1,
+        openedLocalRound: -1, roundSeen: -1,
         startConfirm: false, redrawConfirm: false, removeConfirmId: null
       };
       var heartbeatTimer = null, tickTimer = null;
@@ -1001,7 +1007,6 @@
         state.removed = {};
         state.lastPingReply = 0;
         state.openedLocalRound = -1;
-        state.giverRevealedRound = -1;
         state.roundSeen = -1;
         state.startConfirm = false;
         state.redrawConfirm = false;
@@ -1291,7 +1296,6 @@
           revealAll: false, updatedAt: Date.now()
         };
         state.openedLocalRound = -1;
-        state.giverRevealedRound = -1;
         state.startConfirm = false;
         state.redrawConfirm = false;
         publishMeta();
@@ -1325,7 +1329,6 @@
           round: state.meta ? state.meta.round : 0, revealAll: false, updatedAt: Date.now()
         };
         state.openedLocalRound = -1;
-        state.giverRevealedRound = -1;
         publishMeta();
         publishMe();
         render();
@@ -1363,11 +1366,6 @@
           render();
         }, 720);
       });
-      $("btn-reveal-giver").addEventListener("click", function () {
-        if (state.meta) state.giverRevealedRound = state.meta.round;
-        render();
-      });
-
       /* ================= rendering ================= */
       var AVATAR_COLORS = ["#c22e22", "#1d7a4f", "#b9821e", "#7a4fa3", "#1f6fb2", "#c2507e", "#2a8a8a", "#8a5a2a"];
       function avatarColor(id) {
@@ -1384,8 +1382,7 @@
         if (meta && state.roundSeen !== meta.round) {
           // new round (host redrew): clear last round's reveal state
           state.roundSeen = meta.round;
-          state.giverRevealedRound = -1;
-          if (state.openedLocalRound !== meta.round) state.openedLocalRound = -1;
+            if (state.openedLocalRound !== meta.round) state.openedLocalRound = -1;
         }
         var phase = meta ? meta.phase : "lobby";
         var host = isHost();
@@ -1426,24 +1423,36 @@
           var li = document.createElement("li");
           li.className = "player" + (online ? "" : " offline");
           var displayName = p.name || "還沒填寫的朋友";
-          var status;
+          var statusHtml;
           if (phase === "drawn" && meta.assignments && meta.assignments[id]) {
-            status = p.openedRound === meta.round ? "已打開信封" : "還沒打開信封";
+            if (p.openedRound === meta.round || (id === state.me && state.openedLocalRound === meta.round)) {
+              /* Opened envelopes show their result right on the list, so
+                 nobody has to tap into each person to see it. */
+              var giver = state.players[meta.assignments[id]];
+              statusHtml = giver && giver.zhuyin
+                ? '抽到 <span class="status-zy">' + escapeHtml(giver.zhuyin) + '</span> · <span class="status-giver">' +
+                  escapeHtml(giver.name || "朋友") + "</span> 準備的"
+                : giver
+                  ? '已打開信封 · <span class="status-giver">' + escapeHtml(giver.name || "朋友") + "</span> 準備的，提示傳送中"
+                  : "已打開信封";
+            } else {
+              statusHtml = "還沒打開信封";
+            }
           } else if (phase === "drawn") {
-            status = "這一輪不在名單裡";
+            statusHtml = "這一輪不在名單裡";
           } else if (p.ready) {
-            status = "已完成 ✓";
+            statusHtml = "已完成 ✓";
           } else {
-            status = p.name ? "還沒填完" : "還沒填名字和提示";
+            statusHtml = p.name ? "還沒填完" : "還沒填名字和提示";
           }
-          if (!online) status += " · 目前離線";
+          if (!online) statusHtml += " · 目前離線";
           var badges = "";
           if (meta && meta.hostId === id) badges += '<span class="badge">房主</span>';
           if (id === state.me) badges += '<span class="badge me">你</span>';
           li.innerHTML =
             '<span class="avatar" style="background:' + avatarColor(id) + '">' + escapeHtml((p.name || "？").charAt(0)) + "</span>" +
             '<span class="player-main"><span class="player-name">' + escapeHtml(displayName) + badges + "</span>" +
-            '<span class="player-status" style="display:block">' + escapeHtml(status) + "</span></span>";
+            '<span class="player-status" style="display:block">' + statusHtml + "</span></span>";
           if (host && id !== state.me && phase === "lobby") {
             var rm = document.createElement("button");
             rm.type = "button";
@@ -1554,16 +1563,12 @@
           $("reveal-card").hidden = !myTargetId || !opened;
           if (myTargetId && opened) {
             $("reveal-zhuyin").textContent = target && target.zhuyin ? target.zhuyin : "…";
-            var revealed = state.giverRevealedRound === meta.round;
-            $("reveal-giver-row").hidden = revealed;
-            var gl = $("giver-line");
-            gl.hidden = !revealed;
-            if (revealed) {
-              gl.innerHTML = target
-                ? "這份禮物是 <b>" + escapeHtml(target.name || "朋友") + "</b> 準備的" +
-                  (target.zhuyin ? "，注音提示是「" + escapeHtml(target.zhuyin) + "」。" : "，注音提示還在傳送中，等他回到房間就會出現。")
-                : "準備禮物的人已經離開房間了。";
-            }
+            /* Opening the envelope shows the hint and who prepared it
+               together; the giver is no longer hidden behind a button. */
+            $("giver-line").innerHTML = target
+              ? "這份禮物是 <b>" + escapeHtml(target.name || "朋友") + "</b> 準備的" +
+                (target.zhuyin ? "。" : "，注音提示還在傳送中，等他回到房間就會出現。")
+              : "準備禮物的人已經離開房間了。";
           }
           /* reveal all */
           var ra = $("reveal-all-area");
@@ -1825,21 +1830,36 @@
         var viewedCount = Object.keys(batchViewed).length;
         var total = batchRows.length;
         $("batch-progress").innerHTML = viewedCount >= total
-          ? "全部 <b>" + total + "</b> 人都看過自己的信封了，猜猜看禮物是什麼吧！"
-          : "已看過 <b>" + viewedCount + "</b> / " + total + " 人，換下一位點自己的名字。";
+          ? "全部 <b>" + total + "</b> 人都開過信封了，結果都直接顯示在下面卡片上，猜猜看禮物是什麼吧！"
+          : "已開過 <b>" + viewedCount + "</b> / " + total + " 人，換下一位點自己的名字。";
         var grid = $("batch-envelope-grid");
         grid.innerHTML = "";
         batchRows.forEach(function (row, i) {
           var viewed = !!batchViewed[i];
+          if (viewed && batchAssignments) {
+            /* Opened envelopes stay on screen as result cards: the hint
+               and who prepared it, no need to tap back in to check. */
+            var giver = batchRows[batchAssignments[i]];
+            var card = document.createElement("div");
+            card.className = "env-card opened";
+            card.setAttribute("data-index", String(i));
+            card.setAttribute("tabindex", "-1");
+            card.innerHTML =
+              '<span class="env-name">' + escapeHtml(row.name.trim()) + " 抽到</span>" +
+              '<span class="env-zhuyin">' + escapeHtml(giver ? giver.zhuyin.trim() : "…") + "</span>" +
+              '<span class="env-giver"><b>' + escapeHtml(giver ? giver.name.trim() : "朋友") + "</b> 準備的</span>";
+            grid.appendChild(card);
+            return;
+          }
           var btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "env-card" + (viewed ? " viewed" : "");
+          btn.className = "env-card";
           btn.setAttribute("data-index", String(i));
           btn.setAttribute("aria-label", "打開" + row.name.trim() + "的信封");
           btn.innerHTML =
             '<span class="env-icon" aria-hidden="true">✉️</span>' +
             '<span class="env-name">' + escapeHtml(row.name.trim()) + "</span>" +
-            '<span class="env-status">' + (viewed ? "已看過 ✓（可再點開）" : "還沒打開") + "</span>";
+            '<span class="env-status">還沒打開</span>';
           btn.addEventListener("click", function () { openBatchEnvelope(i); });
           grid.appendChild(btn);
         });
@@ -1883,6 +1903,7 @@
         $("batch-modal-title").textContent = "「" + batchRows[i].name.trim() + "」的信封";
         $("batch-modal-closed").hidden = false;
         $("batch-modal-open").hidden = true;
+        $("btn-batch-modal-close").textContent = "關閉，換下一位";
         $("batch-envelope").classList.remove("opening");
         $("batch-modal").hidden = false;
         $("batch-envelope-btn").focus();
@@ -1903,23 +1924,19 @@
           if (batchCurrent < 0 || !batchAssignments) return;
           var giver = batchRows[batchAssignments[batchCurrent]];
           $("batch-reveal-zhuyin").textContent = giver ? giver.zhuyin.trim() : "…";
-          $("batch-giver-row").hidden = false;
-          $("batch-giver-line").hidden = true;
+          /* Hint and giver appear together as soon as the envelope
+             opens; closing leaves the result on the card itself. */
+          $("batch-giver-line").innerHTML = giver
+            ? "這份禮物是 <b>" + escapeHtml(giver.name.trim()) + "</b> 準備的。"
+            : "";
           $("batch-modal-closed").hidden = true;
           $("batch-modal-open").hidden = false;
           batchViewed[batchCurrent] = true;
+          if (Object.keys(batchViewed).length >= batchRows.length) {
+            $("btn-batch-modal-close").textContent = "關閉，看全部結果";
+          }
           $("btn-batch-modal-close").focus();
         }, 720);
-      });
-      $("btn-batch-reveal-giver").addEventListener("click", function () {
-        if (batchCurrent < 0 || !batchAssignments) return;
-        var giver = batchRows[batchAssignments[batchCurrent]];
-        $("batch-giver-row").hidden = true;
-        var line = $("batch-giver-line");
-        line.hidden = false;
-        line.innerHTML = giver
-          ? "這份禮物是 <b>" + escapeHtml(giver.name.trim()) + "</b> 準備的，注音提示是「" + escapeHtml(giver.zhuyin.trim()) + "」。"
-          : "";
       });
       $("btn-batch-modal-close").addEventListener("click", closeBatchEnvelope);
       $("batch-modal").addEventListener("click", function (e) {
